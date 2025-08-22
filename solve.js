@@ -1,6 +1,5 @@
 const fs = require('fs');
 
-// ---------- Utilities: BigInt GCD & Fraction (BigInt rational) ----------
 function bigIntAbs(a) { return a < 0n ? -a : a; }
 function bigIntGcd(a, b) {
   a = bigIntAbs(a); b = bigIntAbs(b);
@@ -40,7 +39,6 @@ class Fraction {
   toPretty() { return this.isInteger() ? this.n.toString() : `${this.n}/${this.d}`; }
 }
 
-// ---------- Base decoding to BigInt (2..36) ----------
 function charToVal(c) {
   if (c >= '0' && c <= '9') return c.charCodeAt(0) - 48;
   if (c >= 'a' && c <= 'z') return 10 + (c.charCodeAt(0) - 97);
@@ -60,19 +58,13 @@ function decodeBaseToBigInt(str, base) {
   return v;
 }
 
-// ---------- Lagrange interpolation at x=0 (constant term c = f(0)) ----------
-/**
- * points: Array<{x: BigInt, y: BigInt}>
- * returns Fraction (BigInt rational) representing f(0)
- */
 function lagrangeAtZero(points) {
   let c = new Fraction(0n, 1n);
   const m = points.length;
   for (let i = 0; i < m; i++) {
     const xi = points[i].x;
     const yi = points[i].y;
-
-    // l_i(0) = Π_{j != i} (0 - xj) / (xi - xj)
+    
     let numer = new Fraction(1n, 1n);
     let denom = new Fraction(1n, 1n);
     for (let j = 0; j < m; j++) if (j !== i) {
@@ -85,7 +77,6 @@ function lagrangeAtZero(points) {
   return c;
 }
 
-// ---------- Combinations (k-combinations of indices [0..n-1]) ----------
 function* combinationsIndices(n, k) {
   const idx = Array.from({ length: k }, (_, i) => i);
   while (true) {
@@ -98,7 +89,6 @@ function* combinationsIndices(n, k) {
   }
 }
 
-// ---------- Solve one file ----------
 function solveFile(path, verifyAllCombos = false) {
   const raw = fs.readFileSync(path, 'utf8');
   const data = JSON.parse(raw);
@@ -106,7 +96,6 @@ function solveFile(path, verifyAllCombos = false) {
   const n = Number(data.keys.n);
   const k = Number(data.keys.k);
 
-  // collect points
   const points = [];
   for (const key of Object.keys(data)) {
     if (key === 'keys') continue;
@@ -116,10 +105,9 @@ function solveFile(path, verifyAllCombos = false) {
     const y = decodeBaseToBigInt(enc, base);
     points.push({ x, y });
   }
-  // sort by x
+
   points.sort((a, b) => (a.x < b.x ? -1 : a.x > b.x ? 1 : 0));
 
-  // Primary compute with first k points
   const primaryPoints = points.slice(0, k);
   const cPrimary = lagrangeAtZero(primaryPoints);
 
@@ -131,15 +119,15 @@ function solveFile(path, verifyAllCombos = false) {
     modeC: cPrimary,
     modeCount: 1,
     totalCombos: 1,
-    outlierReport: [] // [{x: BigInt, disagreeCount: number}]
+    outlierReport: [] 
   };
 
   if (!verifyAllCombos || points.length === k) {
     return result;
   }
 
-  // Verify across all C(n,k) subsets: collect counts of c
-  const counts = new Map(); // key: fraction string, value: { frac: Fraction, count: number }
+
+  const counts = new Map();
   let total = 0;
 
   for (const comb of combinationsIndices(points.length, k)) {
@@ -151,7 +139,6 @@ function solveFile(path, verifyAllCombos = false) {
     total++;
   }
 
-  // Choose mode c (prefer integer in tie, else smallest denominator, then smallest numeric value)
   let bestCount = 0;
   let candidates = [];
   for (const { frac, count } of counts.values()) {
@@ -165,14 +152,14 @@ function solveFile(path, verifyAllCombos = false) {
   function chooseBest(fracs) {
     const ints = fracs.filter(f => f.d === 1n);
     if (ints.length > 0) {
-      // smallest integer (to be deterministic)
+    
       ints.sort((a, b) => (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
       return ints[0];
     }
-    // else: smallest denominator, then smallest numeric value n/d
+    
     fracs.sort((a, b) => {
       if (a.d !== b.d) return a.d < b.d ? -1 : 1;
-      // compare a.n/a.d vs b.n/b.d by cross multiplication
+     
       const lhs = a.n * b.d;
       const rhs = b.n * a.d;
       if (lhs < rhs) return -1;
@@ -183,7 +170,7 @@ function solveFile(path, verifyAllCombos = false) {
   }
   const modeC = chooseBest(candidates);
 
-  // Outlier report: how often each point appears in a subset that DOESN'T yield modeC
+
   const disagreeCounts = Array(points.length).fill(0);
   for (const comb of combinationsIndices(points.length, k)) {
     const subset = comb.map(i => points[i]);
@@ -202,7 +189,6 @@ function solveFile(path, verifyAllCombos = false) {
   return result;
 }
 
-// ---------- CLI ----------
 (function main() {
   const [,, filePath, flag] = process.argv;
   if (!filePath) {
